@@ -5,10 +5,10 @@ Turns a validated CycloneDX 1.6 CBOM (as produced by tier2_pipeline.py) into the
 two artifacts a buyer actually reads and funds:
 
   1. an EXECUTIVE SCORECARD: a PQC-readiness score, exposure counts, top risks,
-     and mandate alignment (EO 14412 / OMB M-26-15 / NIST IR 8547 / CNSA 2.0);
+     and mandate alignment (EO 14412 / OMB M-26-15 / NIST timelines / CNSA 2.0);
   2. a PRIORITIZED MIGRATION ROADMAP: vulnerable assets sequenced into waves
-     anchored to the NIST IR 8547 timeline (RSA/ECC deprecated 2030, disallowed
-     2035), each with its migration target (civilian or nss profile) and 800-53 controls.
+     anchored to the NIST transition timelines (curves under 384 bits disallowed after
+     2027, RSA and larger after 2032), each with its migration target (civilian or nss profile) and 800-53 controls.
 
 Deterministic (Mode C): reads only what the overlay already stamped onto the CBOM
 (`cnsa2:*` verdicts, `crosswalk:<regime>` refs). No AI, no network at classification time, no re-eval.
@@ -143,6 +143,21 @@ def _lane(c, p):
     return _LANE_BY_PRIMITIVE.get(prim, "other")
 
 
+_EC_NAME = re.compile(r"ecdsa|ecpublickey|^ecdh$|^ec$", re.I)
+
+
+def _curve_label(c):
+    """The name, with the curve size for elliptic-curve records: the NIST dates turn on it."""
+    name = c.get("name", "unknown")
+    if not _EC_NAME.search(name) or re.search(r"(p|secp|nistp|prime)\d{3}", name, re.I):
+        return name
+    ap = (c.get("cryptoProperties", {}) or {}).get("algorithmProperties", {}) or {}
+    size = str(ap.get("parameterSetIdentifier") or "")
+    if not size.isdigit():
+        return f"{name} (curve not observed)"
+    return f"{name} ({size}-bit {'signer key' if 'ecdsa' in name.lower() else 'curve'})"
+
+
 def algorithms(bom):
     """Algorithm assets the overlay classified (carry a cnsa2 verdict), with usage weight and lane."""
     usage = _usage_counts(bom)
@@ -156,8 +171,12 @@ def algorithms(bom):
         p = props(c)
         if "cnsa2:quantum_vulnerable" not in p:
             continue  # merged-in asset without our overlay; not scored
+        target = p.get("cnsa2:target", "")
+        cutoff = re.search(r"disallowed after (\d{4})", target)
         out.append({
             "name": c.get("name", "unknown"),
+            "label": _curve_label(c),
+            "disallowed": int(cutoff.group(1)) if cutoff else None,
             "ref": c.get("bom-ref"),
             "vulnerable": p.get("cnsa2:quantum_vulnerable"),
             "target": p.get("cnsa2:target", ""),
@@ -189,7 +208,7 @@ def score_summary(bom, regime=None):
 
     - Public-key lanes only (key establishment, signature, public key). Symmetric, hash, KDF and
       protocol-version assets are reported in `lanes` but do not move the score.
-    - Compliance follows the profile the CBOM was built with (fedlin:profile; civilian = NIST/IR 8547,
+    - Compliance follows the profile the CBOM was built with (fedlin:profile; civilian = NIST,
       nss = CNSA 2.0): a target starting "None" is compliant. Quantum-resistant usages below the
       profile target are "transitional" and excluded from the denominator.
     - Classically broken items (priority Critical) count as vulnerable when they are public-key, and
@@ -245,7 +264,8 @@ def score_summary(bom, regime=None):
 
 def _mark(a):
     """Append a capability marker to a dependency-inferred asset name."""
-    return f"{a['name']} †" if a.get("capability") else a["name"]
+    name = a.get("label") or a["name"]
+    return f"{name} †" if a.get("capability") else name
 
 
 SECRET_HYGIENE_TYPES = {"token", "password", "credential"}
@@ -564,7 +584,7 @@ def _findings_table(vuln, review, resistant, cap, profile):
         L.append("")
     L.append("### Limits of these findings")
     L.append("")
-    L.append("- They are not sequenced into a migration plan against the NIST IR 8547 timeline, data lifetime or "
+    L.append("- They are not sequenced into a migration plan against the NIST transition timelines, data lifetime or "
              "harvest-now-decrypt-later exposure.")
     L.append("- Low-confidence and Review findings have not been verified by an analyst.")
     L.append("- No owners are assigned, and the report is not signed.")
@@ -610,7 +630,7 @@ def _build_report(bom, self_serve=False, brand="FEDLIN", signed=False, attestati
     algos = resistant + vuln + review
     pk = lambda xs: [a for a in xs if a["lane"] in PUBLIC_KEY_LANES]  # noqa: E731
     profile = s["profile"] or "civilian"
-    profile_label = {"civilian": "NIST FIPS 203/204/205 + IR 8547 (civilian profile)",
+    profile_label = {"civilian": "NIST FIPS 203/204/205 and transition timelines (civilian profile)",
                      "nss": "NSA CNSA 2.0 (nss profile)"}.get(profile, f"{profile} profile")
     cap = [a for a in algos if a.get("capability")]
     gnote = observed_note(s)
@@ -880,7 +900,12 @@ def _build_report(bom, self_serve=False, brand="FEDLIN", signed=False, attestati
     # ---- top exposures ----
     L.append("## Top exposures")
     L.append("")
-    top = sorted(vuln, key=lambda a: PRIORITY_ORDER.get(a["priority"], 9))
+    top = sorted(vuln, key=lambda a: (PRIORITY_ORDER.get(a["priority"], 9), a.get("disallowed") or 9999, a["name"]))
+    short_groups = {}
+    for r in conf:
+        for i in r["items"]:
+            if i["item"].startswith("accepts key-exchange group ") and "disallowed after 2027" in (i.get("target") or ""):
+                short_groups.setdefault(i["item"].split(" ")[-1], set()).add(r["server"])
     accepted_broken = sorted({(x.replace("accepts ", ""), r["server"]) for r in conf for x in r["broken"]})
     if accepted_broken:
         L.append("**Accepted by the server and broken or disallowed today:**")
@@ -897,15 +922,21 @@ def _build_report(bom, self_serve=False, brand="FEDLIN", signed=False, attestati
         for name, note, pr in hndl:
             L.append(f"- **{name}** ({pr}): {note}.")
         L.append("")
+    if short_groups:
+        L.append("**Accepted key exchange on curves disallowed after 2027:**")
+        L.append("")
+        for group, servers in sorted(short_groups.items()):
+            L.append(f"- **{group}**: accepted by {', '.join(sorted(servers))}.")
+        L.append("")
     if top:
         L.append("**Highest-priority quantum-vulnerable algorithms:**")
         L.append("")
         seen = set()
         for a in top[:6]:
-            if a["name"] in seen:
+            if _mark(a) in seen:
                 continue
-            seen.add(a["name"])
-            L.append(f"- **{a['name']}**: {a['priority']}. Target: {a['target']}.")
+            seen.add(_mark(a))
+            L.append(f"- **{_mark(a)}**: {a['priority']}. Target: {a['target']}.")
         L.append("")
     if not top and not hndl and not accepted_broken:
         L.append("No quantum-vulnerable assets detected among the algorithms assessed.")
@@ -914,7 +945,7 @@ def _build_report(bom, self_serve=False, brand="FEDLIN", signed=False, attestati
     has_roadmap = _roadmap is not None and not self_serve
     if has_roadmap:
         L += _roadmap.render(algos=algos, resistant=resistant, cap=cap, regime=regime, profile=profile,
-                             mark=_mark)
+                             mark=_mark, short_groups=sorted(short_groups))
     else:
         L += _findings_table(vuln=vuln, review=review, resistant=resistant, cap=cap, profile=profile)
 
@@ -1149,9 +1180,10 @@ def _build_report(bom, self_serve=False, brand="FEDLIN", signed=False, attestati
              "(coverage: " + _coverage(bom) + ")"
              + (", and the roadmap supports the plan's sequencing" if has_roadmap else "")
              + ", in a machine-readable, standards-based form (CycloneDX / ECMA-424).")
-    L.append("- **NIST IR 8547 (final, October 2026)**: the algorithm-level transition timeline: every "
-             "quantum-vulnerable signature and key-establishment scheme is deprecated after 2030 and "
-             "disallowed after 2035"
+    L.append("- **NIST Cryptographic Algorithm Transitions (30 December 2026)**: the algorithm-level timeline, which "
+             "supersedes IR 8547's dates: elliptic curves under 384 bits are deprecated now and disallowed after "
+             "2027; other quantum-vulnerable public-key algorithms are deprecated after 2028 and planned to be "
+             "generally disallowed after 2032"
              + (", which the roadmap is sequenced against." if has_roadmap else ", which the migration should follow."))
     L.append("- **CNSA 2.0**: the National Security Systems algorithm suite (ML-KEM-1024 / FIPS 203, "
              "ML-DSA-87 / FIPS 204, LMS/XMSS / SP 800-208 for firmware and code signing, AES-256, SHA-384/512)"

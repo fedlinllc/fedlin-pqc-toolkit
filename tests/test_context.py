@@ -179,7 +179,7 @@ class Rank(Base):
         self.assertEqual(att["unusedSystems"], ["Unused"])
         self.assertEqual(att["horizonSource"], "context file")
         self.assertEqual({r["endpoint"]: r for r in att["endpoints"]}["pay.example.gov"]["urgent"], "no")
-        self.assertIn("NIST IR 8547", self.ranked()["horizonSource"])
+        self.assertIn("NIST transition timelines", self.ranked()["horizonSource"])
         self.assertIn("CNSA 2.0", self.ranked(profile="nss")["horizonSource"])
 
     def test_records_from_another_run_are_listed_not_ranked(self):
@@ -299,8 +299,8 @@ class Input(Base):
 class HighImpactHorizon(Base):
     """1.7.0 (owner decision 2026-11-16): high impact or a high-value asset defaults to the 2030 horizon."""
 
-    def test_high_impact_uses_2030_and_others_2035(self):
-        # Payments (high): 2026 + 2 + 1 = 2029 is within 2035 but the high-impact horizon is 2030
+    def test_high_impact_uses_2030_and_others_2032(self):
+        # Payments (high): 2026 + 2 + 1 = 2029 is within 2032 but the high-impact horizon is 2030
         ctx = dict(CTX, systems=[dict(CTX["systems"][0], dataLifetimeYears=2, migrationYears=3),
                                  dict(CTX["systems"][1], dataLifetimeYears=2, migrationYears=3)])
         att = self.ranked(ctx=ctx)
@@ -308,7 +308,7 @@ class HighImpactHorizon(Base):
         self.assertEqual(rows["pay.example.gov"]["urgent"], "yes")
         self.assertIn("past the 2030 horizon", rows["pay.example.gov"]["urgency"])
         self.assertEqual(rows["old.example.gov"]["urgent"], "no")
-        self.assertIn("2035 horizon", rows["old.example.gov"]["urgency"])
+        self.assertIn("2032 horizon", rows["old.example.gov"]["urgency"])
         self.assertEqual(rows["pay.example.gov"]["horizon"], 2030)
         self.assertEqual(att["highImpactHorizon"], 2030)
         self.assertEqual(att["systemsOnHighImpactHorizon"], ["Payments"])
@@ -343,15 +343,15 @@ class PerSystemRow(Base):
 
     def test_combined_maximums_do_not_decide(self):
         ctx = dict(CTX, systems=[
-            {"name": "A", "impact": "low", "dataLifetimeYears": 8, "migrationYears": 0, "endpoints": ["pay.example.gov"]},
-            {"name": "B", "impact": "low", "dataLifetimeYears": 1, "migrationYears": 8, "endpoints": ["pay.example.gov"]}])
+            {"name": "A", "impact": "low", "dataLifetimeYears": 6, "migrationYears": 0, "endpoints": ["pay.example.gov"]},
+            {"name": "B", "impact": "low", "dataLifetimeYears": 0, "migrationYears": 6, "endpoints": ["pay.example.gov"]}])
         r = self.rows(ctx=ctx)["pay.example.gov"]
-        self.assertEqual((r["dataLifetimeYears"], r["migrationYears"]), (8, 8))   # maximums: 2026+8+8 > 2035
+        self.assertEqual((r["dataLifetimeYears"], r["migrationYears"]), (6, 6))   # maximums: 2026+6+6 > 2032
         self.assertEqual(r["urgent"], "no")                                       # but no single system is
         per = {x["name"]: x for x in r["perSystem"]}
         self.assertEqual(set(per), {"A", "B"})
         self.assertEqual({x["urgent"] for x in per.values()}, {"no"})
-        self.assertEqual(per["A"]["horizon"], 2035)
+        self.assertEqual(per["A"]["horizon"], 2032)
         self.assertEqual(len(r["urgencyDecidedBy"]), 1)
 
     def test_deciding_system_named(self):
@@ -361,7 +361,7 @@ class PerSystemRow(Base):
         per = {x["name"]: x for x in r["perSystem"]}
         self.assertEqual((per["Payments"]["impact"], per["Payments"]["horizon"], per["Payments"]["urgent"]),
                          ("high", 2030, "yes"))
-        self.assertEqual(per["Public site"]["horizon"], 2035)
+        self.assertEqual(per["Public site"]["horizon"], 2032)
 
     def test_not_exposed_row_still_lists_systems(self):
         r = self.rows()["www.example.gov"]

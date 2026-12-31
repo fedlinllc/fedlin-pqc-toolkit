@@ -91,6 +91,14 @@ class Capture(unittest.TestCase):
                                             "FEDLIN_KEX_PROBE_OPENSSL": "/nonexistent/openssl"}):
             self.assertEqual(tp._probe_kex_group("fedlin.com"), ("prime256v1", "host-fips-subset", False))
 
+    def test_signer_curve_comes_from_the_issuer_certificate(self):
+        out = ("subject=CN = Issuer\n    Public Key Algorithm: id-ecPublicKey\n    Public-Key: (384 bit)\n")
+        done = mock.Mock(stdout=out)
+        with mock.patch.object(tp.subprocess, "run", return_value=done):
+            self.assertEqual(tp._signer_key_bits(["leaf", "issuer"], "CN = Issuer"), 384)
+            self.assertIsNone(tp._signer_key_bits(["leaf", "other"], "CN = Somebody else"))
+        self.assertIsNone(tp._signer_key_bits(["leaf"], "CN = Issuer"))   # issuer not sent
+
     def test_capture_cert_never_invents_rsa(self):
         with mock.patch.object(tp, "run", return_value="Certificate:\n  Signature Algorithm: x\n"), \
              mock.patch.object(tp, "_probe_kex_group", return_value=(None, "host", True)):

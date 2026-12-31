@@ -188,13 +188,16 @@ class Conventions(unittest.TestCase):
         self.assertEqual(r.classify("id-ecPublicKey", 384)["classical_security_level"], 192)
         self.assertEqual(r.classify("Ed25519")["classical_security_level"], 128)
 
-    def test_ir8547_dates(self):
-        v = r.classify("rsaEncryption", 2048)
-        self.assertEqual((v["deprecated_after"], v["disallowed_after"]), (2030, 2035))
-        # IR 8547 final (Oct 2026): every strength is deprecated after 2030, including EdDSA.
-        for name, bits in (("rsaEncryption", 3072), ("Ed25519", None), ("id-ecPublicKey", 384), ("X25519", None)):
+    def test_nist_transition_dates(self):
+        # NIST Cryptographic Algorithm Transitions, 30 Dec 2026.
+        for name, bits in (("Ed25519", None), ("X25519", None), ("id-ecPublicKey", 256), ("ecdsa-sha2-nistp256", None),
+                           ("id-ecPublicKey", None), ("ECDHE-RSA-AES256-GCM-SHA384", None)):
             v = r.classify(name, bits)
-            self.assertEqual((v["deprecated_after"], v["disallowed_after"]), (2030, 2035), name)
+            self.assertEqual((v["deprecated_after"], v["disallowed_after"]), (2026, 2027), name)
+        for name, bits in (("rsaEncryption", 2048), ("rsaEncryption", 3072), ("id-ecPublicKey", 384), ("Ed448", None),
+                           ("ecdsa-sha2-nistp384", None), ("diffie-hellman-group14-sha256", None)):
+            v = r.classify(name, bits)
+            self.assertEqual((v["deprecated_after"], v["disallowed_after"]), (2028, 2032), name)
 
     def test_cipher_suite_reports_components(self):
         v = r.classify("TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256")
@@ -349,4 +352,4 @@ class BareKeyTarget108(unittest.TestCase):
         self.assertTrue(r.classify("x25519")["cnsa_target"].startswith("ML-KEM (FIPS 203), e.g. hybrid"))
 
     def test_version(self):
-        self.assertEqual(r.RULESET_VERSION, "1.0.8")
+        self.assertEqual(r.RULESET_VERSION, "1.0.9")

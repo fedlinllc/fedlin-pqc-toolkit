@@ -107,6 +107,18 @@ Found by running real-world identifiers through `classify()` (now `tests/test_ru
 | TLS 1.0 / 1.1 | Manual review | Critical | RFC8996 |
 | `rsa-sha2-512` | n/a | High (hash size is not read as a 512-bit key) | n/a |
 
+## 2026-12-31: NIST replaced the IR 8547 dates (ruleset 1.0.9)
+
+- **Was:** every quantum-vulnerable algorithm deprecated after 2030 and disallowed after 2035 (IR 8547).
+- **Now:** curves under 384 bits (P-224, P-256, Ed25519) deprecated now, disallowed after 2027; RSA, finite-field DH,
+  P-384, P-521 and Ed448 deprecated after 2028, disallowed after 2032.
+- **FEDLIN readings, not NIST statements:** X25519 is not on NIST's page and is dated with the sub-384-bit curves
+  (joint statement of 30 December 2026); X448 is dated with the larger curves; an elliptic-curve name with no curve
+  size takes the earlier dates.
+- **Not modelled:** NIST already disallows FIPS 186-type finite-field DH groups; the ruleset cannot tell them from
+  safe-prime groups by name.
+- **Source:** https://csrc.nist.gov/projects/crypto-transitions (page dated 30 December 2026).
+
 ## 2026-11-14: NIST IR 8547 is final (27 Oct 2026)
 
 - **Was:** dates and wording followed the November 2024 initial public draft.

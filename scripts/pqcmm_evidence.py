@@ -359,7 +359,7 @@ def evidence(F):
             rows.append(f"{a['name']}: civilian {'meets' if civ == 'None' else 'below target'}, "
                         f"CNSA 2.0 {'meets' if nss == 'None' else 'below target'}")
         E["4.4.1"] = _ev({"dataClassStrengths": "\n".join(rows),
-                          "guidanceReferenced": "NIST SP 800-131A, NIST IR 8547; NSA CNSA 2.0 (AES-256, SHA-384/512)"},
+                          "guidanceReferenced": "NIST Cryptographic Algorithm Transitions (30 Dec 2026); NSA CNSA 2.0 (AES-256, SHA-384/512)"},
                          "derived", "Which data is long-lived is for the vendor to state (HNDL register).")
     hyb = sorted({i["kex"] for i in ifaces if i["kex_canonical"] and vr._HYBRID.search(i["kex_canonical"])}
                  | {a["name"] for a in F.pqc if a["canonical"] and vr._HYBRID.search(a["canonical"])})

@@ -11,12 +11,26 @@ what cryptography they run and how they plan to migrate it.
   to the PKI Consortium CBOM entry profile (`interface-enumeration` v0.3) and uses CycloneDX
   cryptography-registry names.
 - **Verdicts, kept separate:** a policy result bound to the CBOM by SHA-256 digest, under one of two
-  profiles: `civilian` (NIST FIPS 203/204/205 and NIST IR 8547) or `nss` (NSA CNSA 2.0).
+  profiles: `civilian` (NIST FIPS 203/204/205 and NIST transition timelines) or `nss` (NSA CNSA 2.0).
 - **Report:** a readiness score, the quantum-vulnerable algorithms with their standard migration
   targets, NIST SP 800-53 controls with an optional regime crosswalk, certificate renewal exposure,
   and transport posture.
 
 What each mode can read is set out under [Access by mode](#access-by-mode).
+
+## Where it fits NSA's December 2026 advisory
+
+NSA's [Immediate Actions to Push Toward Post-Quantum](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF)
+(PP-26-4956, December 2, 2026) lists six actions for national security system owners, operators and vendors.
+The toolkit covers part of two of them:
+
+- **Action 1, inventory where cryptography is used:** TLS endpoints, Kubernetes/OpenShift routes, SSH
+  configuration, certificates and AD CS, and source repositories, with the `nss` profile flagging algorithms
+  outside CNSA 2.0. IPsec/VPN, code signing and the other gaps are listed under [Known limits](#known-limits).
+- **Actions 2 and 5, move TLS to 1.3 and update to the approved profile:** a [wave check](#prove-a-migration-wave)
+  re-scans after the change and shows, per endpoint, whether what was promised is now observed.
+
+The `civilian` profile follows NIST's transition timelines of December 30, 2026, which replace the IR 8547 dates, for everyone else.
 
 ## Project status
 
@@ -212,11 +226,10 @@ python3 scripts/context.py rank --context context.json --cbom cbom.json --json a
   lifetime plus the migration time reaches past the horizon. Urgent means the data must stay confidential
   beyond the date policy retires these algorithms, not that it will be decrypted then. The horizon is a
   policy date, not a forecast, and each system gets its own. From 1.7.0 a system of FIPS 199 `high` impact, or
-  one marked `"highValueAsset": true` (schema 1.1), uses 2030: NIST IR 8547 and OMB M-26-15 call for
-  post-quantum key establishment in those systems by 2030-12-31. Every other system uses 2035 (civilian: NIST
-  IR 8547 disallows quantum-vulnerable public-key signature and key-establishment schemes after 2035, all of
-  them deprecated after 2030; nss: the NSM-10 goal, with CNSA 2.0 setting earlier dates for several
-  categories). An endpoint matched by several systems is judged against each one's own horizon. A file-level
+  one marked `"highValueAsset": true` (schema 1.1), uses 2030: EO 14412 and OMB M-26-15 call for
+  post-quantum key establishment in those systems by 2030-12-31. Every other system uses 2032 under the civilian
+  profile (NIST plans to disallow quantum-vulnerable public-key algorithms after 2032, and curves under 384 bits
+  after 2027) or 2035 under `nss` (the NSM-10 goal). A context file's
   `"horizon"` overrides both for every system. (Before 1.7.0 every system used 2035 unless the file set a
   horizon.)
 - Each matched system is evaluated with its own values and the most urgent result is shown, so no system
@@ -290,10 +303,10 @@ which quantum-resistant choices count as compliant.
 
 | | `civilian` (default) | `nss` |
 |---|---|---|
-| Basis | NIST FIPS 203/204/205, NIST IR 8547 (final, October 2026) | NSA CNSA 2.0 |
+| Basis | NIST FIPS 203/204/205, NIST Cryptographic Algorithm Transitions (30 December 2026) | NSA CNSA 2.0 |
 | ML-KEM-768, X25519MLKEM768 | compliant | quantum-resistant, below target (ML-KEM-1024) |
 | ML-DSA-44/65 | compliant | below target (ML-DSA-87) |
-| RSA, ECDSA, EdDSA, ECDH, DH | quantum-vulnerable: deprecated after 2030, disallowed after 2035 | quantum-vulnerable: CNSA 2.0 targets |
+| RSA, ECDSA, EdDSA, ECDH, DH | quantum-vulnerable: curves under 384 bits deprecated now, disallowed after 2027; the rest deprecated after 2028, disallowed after 2032 | quantum-vulnerable: CNSA 2.0 targets |
 
 Every rule cites its primary source. Changes to verdicts are logged in [CORRECTIONS.md](CORRECTIONS.md).
 
@@ -627,9 +640,11 @@ and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately 
 
 ## Commercial support
 
-FEDLIN LLC offers this toolkit as part of assessments run in your own environment, including signed
-attestations, baseline-to-baseline deltas, migration roadmaps and OMB M-26-15 plan support. See
-https://fedlin.com.
+FEDLIN LLC offers this toolkit as part of assessments run in your own environment, including signed scan
+evidence, baseline-to-baseline deltas, migration roadmaps and OMB M-26-15 plan support:
+https://fedlin.com/services/post-quantum-readiness/. The free hosted
+[Post-Quantum TLS scanner](https://fedlin.com/scan/post-quantum-tls/) applies the same published verdict
+rules to a single public hostname.
 
 ## License
 

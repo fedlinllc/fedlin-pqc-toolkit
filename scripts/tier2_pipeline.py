@@ -52,7 +52,7 @@ KIT_FLAGS = {
 
 
 # Toolkit release (semantic versioning; see CHANGELOG.md). Keep in sync with the toolkit.lock header.
-TOOLKIT_VERSION = "1.9.0"
+TOOLKIT_VERSION = "1.10.0"
 
 
 def run(cmd, timeout=25):
@@ -784,6 +784,29 @@ def enumerate_endpoint(host, port=443):
     return res
 
 
+_PEM = re.compile(r"-----BEGIN CERTIFICATE-----\n.*?\n-----END CERTIFICATE-----", re.S)
+
+
+def _signer_key_bits(chain_pems, issuer):
+    """Curve size of the key that signed the served certificate, read from the issuer certificate the server
+    sent with it. None when that certificate was not sent or its key is not elliptic-curve: the signature
+    algorithm's name (ecdsa-with-SHA384) does not say which curve signed."""
+    for pem in chain_pems[1:]:
+        try:
+            t = subprocess.run(["openssl", "x509", "-noout", "-subject", "-text"], input=pem, capture_output=True,
+                               text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+        subject = re.search(r"^subject=(.*)$", t, re.M)
+        if not subject or not issuer or subject.group(1).strip() != issuer:
+            continue
+        if not re.search(r"Public Key Algorithm:\s*id-ecPublicKey", t):
+            return None
+        bits = re.search(r"Public-Key:\s*\((\d+)\s*bit\)", t)
+        return int(bits.group(1)) if bits else None
+    return None
+
+
 def capture_cert(host, port=443):
     if not valid_host(host):
         sys.stderr.write(f"[warn] endpoint {host!r}: not a valid hostname or IP, skipped\n")
@@ -809,7 +832,11 @@ def capture_cert(host, port=443):
     # Count only the certificates s_client printed for the handshake: PEM blocks the server sends afterwards as
     # application data would otherwise inflate the chain depth.
     chain = run(f"echo | timeout 8 openssl s_client -connect {hp} -servername {h} "
-                f"-showcerts 2>/dev/null | {_HS_CUT} | grep -c '^-----BEGIN CERTIFICATE-----$'")
+                f"-showcerts 2>/dev/null | {_HS_CUT}")
+    chain_pems = _PEM.findall(chain)
+    signer_bits = None
+    if (sig_alg or "").lower().startswith("ecdsa"):
+        signer_bits = _signer_key_bits(chain_pems, grab(r"issuer=(.*)", meta))
     tls_protocol, tls_cipher = _parse_session(
         run(f"echo | timeout 8 openssl s_client -connect {hp} -servername {h} 2>&1"))
     host_protocol = tls_protocol  # the host's default handshake offers TLS 1.3; later fallbacks may not
@@ -853,7 +880,8 @@ def capture_cert(host, port=443):
         "key_alg": key_alg or "unparsed-public-key-algorithm",
         "key_bits": int(key_bits) if key_bits else None,
         "sig_alg": sig_alg,
-        "chain_depth": _int(chain) or None,
+        "chain_depth": len(chain_pems) or None,
+        "signer_key_bits": signer_bits,
         "kex_group": kex_group,
         "tls_protocol": tls_protocol,
         "tls_cipher": tls_cipher,
@@ -1248,7 +1276,8 @@ class CBOM:
             "subjectPublicKeyRef": key_ref,
         }
         if c.get("sig_alg"):
-            sig_ref = self.algo_ref(c["sig_alg"], None, src, c["host"])
+            # for ECDSA the recorded size is the signer's curve, which the algorithm name does not carry
+            sig_ref = self.algo_ref(c["sig_alg"], c.get("signer_key_bits"), src, c["host"])
             if not extra:
                 self._cert_algos[c["host"]][-1] = (sig_ref, c["sig_alg"])
             cp["signatureAlgorithmRef"] = sig_ref
@@ -1910,7 +1939,7 @@ def main():
     ap.add_argument("--redact", action="append", default=[],
                     help="old=new string replacement on the final CBOM (repeatable), e.g. corp.internal=example.gov")
     ap.add_argument("--profile", choices=list(cnsa.PROFILES), default=cnsa.DEFAULT_PROFILE,
-                    help="ruleset profile: civilian (NIST FIPS 203/204/205 + IR 8547, default) or "
+                    help="ruleset profile: civilian (NIST FIPS 203/204/205 and transition timelines, default) or "
                          "nss (NSA CNSA 2.0)")
     ap.add_argument("--subject-tag", default="",
                     help="RFC 4151 tag URI naming the deployment this CBOM describes, e.g. "

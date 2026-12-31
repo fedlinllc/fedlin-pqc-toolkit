@@ -14,7 +14,7 @@ Design (v1.0, replaces the v0.2 substring list):
   3. Key size changes the verdict: RSA/DSA/DH below 2048 bits and EC below 224
      bits are classically broken (Critical), not merely quantum-vulnerable.
   4. Verdicts depend on a profile:
-       civilian  NIST FIPS 203/204/205 + NIST IR 8547 transition (FCEB / M-26-15,
+       civilian  NIST FIPS 203/204/205 + NIST transition timelines (FCEB / M-26-15,
                  commercial buyers). Default.
        nss       NSA CNSA 2.0 (National Security Systems). Stricter parameter sets.
      Quantum vulnerability is a property of the algorithm and does not change by
@@ -30,7 +30,7 @@ with "None"; a classically broken target contains "Replace now".
 import os
 import re
 
-RULESET_VERSION = "1.0.8"
+RULESET_VERSION = "1.0.9"
 PROFILES = ("civilian", "nss")
 DEFAULT_PROFILE = os.environ.get("FEDLIN_PQC_PROFILE", "civilian")
 
@@ -41,9 +41,12 @@ SOURCES = {
     "FIPS205": "NIST FIPS 205, Stateless Hash-Based Digital Signature Standard (Aug 2024)",
     "FN-DSA": "NIST FN-DSA (FIPS 206) based on FALCON: not yet a final standard",
     "SP800-208": "NIST SP 800-208, Recommendation for Stateful Hash-Based Signature Schemes (LMS, XMSS)",
-    "IR8547": "NIST IR 8547 (Final, Oct 2026), Transition to Post-Quantum Cryptography Standards, Tables 2 "
-              "and 4: all quantum-vulnerable signature and key-establishment schemes deprecated after 2030, "
-              "disallowed after 2035",
+    "IR8547": "NIST IR 8547 (Final, Oct 2026), Transition to Post-Quantum Cryptography Standards: the algorithm "
+              "tables OMB M-26-15 plans against; its dates are superseded by NIST-CT",
+    "NIST-CT": "NIST Cryptographic Algorithm Transitions (30 Dec 2026), which supersedes the transition guidance "
+               "in SP 800-131A and IR 8547: elliptic curves under 384 bits deprecated now and disallowed after "
+               "2027; other quantum-vulnerable public-key algorithms deprecated after 2028 and planned to be "
+               "generally disallowed after 2032. https://csrc.nist.gov/projects/crypto-transitions",
     "EO14412": "Executive Order 14412 (Jun 2026) via OMB M-26-15: high value assets and high impact systems "
                "move key establishment to PQC by 2030-12-31 and signatures by 2031-12-31",
     "CNSA2": "NSA Commercial National Security Algorithm Suite 2.0 (ML-KEM-1024, ML-DSA-87, LMS/XMSS, "
@@ -340,46 +343,46 @@ ALGORITHMS = {
                          "nss": "ML-DSA-87 (CNSA 2.0)"}),
     # --- Quantum-vulnerable public key --------------------------------------------
     "rsa": _a("qv", "pke", ["sign", "verify", "encrypt", "decrypt"], level=0, family="RSA",
-              controls=["SC-12", "SC-13", "SC-17"], cite=["IR8547", "CNSA2", "SP800-57"],
+              controls=["SC-12", "SC-13", "SC-17"], cite=["NIST-CT", "CNSA2", "SP800-57"],
               note="Quantum-vulnerable public-key cryptography."),
     "dsa": _a("broken", "signature", _SIG_FN, level=0, family="DSA",
-              controls=["SC-12", "SC-13", "SC-17"], cite=["FIPS186-5", "IR8547"],
+              controls=["SC-12", "SC-13", "SC-17"], cite=["FIPS186-5", "NIST-CT"],
               note="DSA is quantum-vulnerable and no longer approved for signature generation (FIPS 186-5)."),
     "ecdsa": _a("qv", "signature", _SIG_FN, level=0, family="ECDSA",
-                controls=["SC-12", "SC-17"], cite=["IR8547", "CNSA2", "SP800-57"],
+                controls=["SC-12", "SC-17"], cite=["NIST-CT", "CNSA2", "SP800-57"],
                 note="Quantum-vulnerable elliptic-curve signature."),
     "ec": _a("qv", "pke", ["keygen", "sign", "verify"], level=0, family="EC",
-             controls=["SC-12", "SC-13", "SC-17"], cite=["IR8547", "CNSA2", "SP800-57"],
+             controls=["SC-12", "SC-13", "SC-17"], cite=["NIST-CT", "CNSA2", "SP800-57"],
              note="Elliptic-curve public key. Quantum-vulnerable."),
     "ecdh": _a("qv", "key-agree", ["keygen"], level=0, family="ECDH",
-               controls=["SC-8", "SC-12"], cite=["IR8547", "CNSA2", "SP800-57"],
+               controls=["SC-8", "SC-12"], cite=["NIST-CT", "CNSA2", "SP800-57"],
                note="Elliptic-curve key agreement. Harvest-now-decrypt-later exposure on captured sessions."),
     "x25519": _a("qv", "key-agree", ["keygen"], level=0, strength=128, family="X25519",
-                 controls=["SC-8", "SC-12"], cite=["IR8547", "CNSA2", "SP800-57"],
+                 controls=["SC-8", "SC-12"], cite=["NIST-CT", "CNSA2", "SP800-57"],
                  note="X25519 key exchange. Harvest-now-decrypt-later exposure."),
     "x448": _a("qv", "key-agree", ["keygen"], level=0, strength=224, family="X448",
-               controls=["SC-8", "SC-12"], cite=["IR8547", "CNSA2", "SP800-57"],
+               controls=["SC-8", "SC-12"], cite=["NIST-CT", "CNSA2", "SP800-57"],
                note="X448 key exchange. Harvest-now-decrypt-later exposure."),
     "ed25519": _a("qv", "signature", _SIG_FN, level=0, strength=128, family="EdDSA",
-                  controls=["SC-12", "SC-17"], cite=["IR8547", "CNSA2", "FIPS186-5"],
-                  note="EdDSA (Ed25519). Quantum-vulnerable signature; deprecated after 2030, disallowed after 2035 (IR 8547)."),
+                  controls=["SC-12", "SC-17"], cite=["NIST-CT", "CNSA2", "FIPS186-5"],
+                  note="EdDSA (Ed25519). Quantum-vulnerable signature; deprecated now, disallowed after 2027 (NIST)."),
     "ed448": _a("qv", "signature", _SIG_FN, level=0, strength=224, family="EdDSA",
-                controls=["SC-12", "SC-17"], cite=["IR8547", "CNSA2", "FIPS186-5"],
-                note="EdDSA (Ed448). Quantum-vulnerable signature; deprecated after 2030, disallowed after 2035 (IR 8547)."),
+                controls=["SC-12", "SC-17"], cite=["NIST-CT", "CNSA2", "FIPS186-5"],
+                note="EdDSA (Ed448). Quantum-vulnerable signature; deprecated after 2028, disallowed after 2032 (NIST)."),
     "eddsa": _a("qv", "signature", _SIG_FN, level=0, family="EdDSA",
-                controls=["SC-12", "SC-17"], cite=["IR8547", "CNSA2"],
+                controls=["SC-12", "SC-17"], cite=["NIST-CT", "CNSA2"],
                 note="EdDSA. Quantum-vulnerable signature."),
     "dh": _a("qv", "key-agree", ["keygen"], level=0, family="DH",
-             controls=["SC-8", "SC-12"], cite=["IR8547", "CNSA2", "SP800-57"],
+             controls=["SC-8", "SC-12"], cite=["NIST-CT", "CNSA2", "SP800-57"],
              note="Finite-field Diffie-Hellman. Quantum-vulnerable."),
     "mqv": _a("qv", "key-agree", ["keygen"], level=0, family="MQV",
-              controls=["SC-8", "SC-12"], cite=["IR8547"], note="(EC)MQV key agreement. Quantum-vulnerable."),
+              controls=["SC-8", "SC-12"], cite=["NIST-CT"], note="(EC)MQV key agreement. Quantum-vulnerable."),
     "elgamal": _a("qv", "pke", _ENC_FN, level=0, family="ElGamal",
-                  controls=["SC-12", "SC-13"], cite=["IR8547"], note="ElGamal. Quantum-vulnerable."),
+                  controls=["SC-12", "SC-13"], cite=["NIST-CT"], note="ElGamal. Quantum-vulnerable."),
     "sm2": _a("qv", "pke", ["sign", "verify", "encrypt", "decrypt"], level=0, family="SM2", standard="non-nist",
-              controls=["SC-12", "SC-13"], cite=["IR8547"], note="SM2 (non-NIST curve). Quantum-vulnerable."),
+              controls=["SC-12", "SC-13"], cite=["NIST-CT"], note="SM2 (non-NIST curve). Quantum-vulnerable."),
     "srp": _a("qv", "key-agree", ["keygen"], level=0, family="SRP", standard="non-nist",
-              controls=["SC-8", "SC-12"], cite=["RFC5054", "IR8547"],
+              controls=["SC-8", "SC-12"], cite=["RFC5054", "NIST-CT"],
               note="SRP key exchange (RFC 5054) runs over a finite-field Diffie-Hellman group: quantum-vulnerable "
                    "(discrete logarithm) and not a NIST-approved key-establishment scheme."),
     # --- Symmetric ------------------------------------------------------------------
@@ -1096,6 +1099,26 @@ def lane_of(canonical, primitive):
 _RSA_SIG = re.compile(r"withrsa|rsassa|rsapss|^rsasha2|^sshrsa|^rsasha1")
 
 
+# NIST transition dates (NIST-CT), as (deprecated after, disallowed after). "Deprecated now" on 30 Dec 2026 is 2026.
+_SHORT_CURVE = (2026, 2027)
+_LATER = (2028, 2032)
+_EC_FAMILIES = ("ecdsa", "ecdh", "ec", "eddsa", "sm2")
+
+
+def _transition(cid, bits):
+    """Dates for one quantum-vulnerable algorithm. An elliptic-curve name with no curve size takes the earlier
+    pair. NIST's page does not list X25519: FEDLIN reads the joint statement of 30 Dec 2026 (prime-field curves
+    other than P-384 and P-521) as covering it."""
+    if cid in ("ed25519", "x25519") or (cid in _EC_FAMILIES and (bits is None or bits < 384)):
+        return _SHORT_CURVE
+    return _LATER
+
+
+def _when(dates):
+    dep, dis = dates
+    return ("deprecated now" if dep <= 2026 else f"deprecated after {dep}") + f", disallowed after {dis} (NIST)"
+
+
 def _verdict_for(cid, bits, profile, label):
     a = ALGORITHMS[cid]
     strength = _strength(cid, bits)
@@ -1132,10 +1155,7 @@ def _verdict_for(cid, bits, profile, label):
     if kind == "qv":
         v["quantum_vulnerable"] = True
         v["priority"] = "High"
-        # IR 8547 final (Oct 2026) deprecates every quantum-vulnerable signature and key-establishment
-        # scheme after 2030 regardless of strength (the draft deprecated only 112-bit strength).
-        v["deprecated_after"] = 2030
-        v["disallowed_after"] = 2035
+        v["deprecated_after"], v["disallowed_after"] = _transition(cid, bits)
         sig = v["primitive"] == "signature" or cid in ("ed25519", "ed448", "eddsa")
         kem = a["primitive"] in ("key-agree",) or cid in ("x25519", "x448", "ecdh", "dh", "mqv")
         # A bare RSA or EC key (rsaEncryption, id-ecPublicKey) can sign or establish keys, so its target names the
@@ -1148,7 +1168,7 @@ def _verdict_for(cid, bits, profile, label):
             else:
                 t = "ML-DSA-87 for signatures (certificates included); ML-KEM-1024 for key establishment; per CNSA 2.0"
         else:
-            when = "deprecated after 2030, disallowed after 2035 (IR 8547)"
+            when = _when((v["deprecated_after"], v["disallowed_after"]))
             if sig:
                 t = f"ML-DSA (FIPS 204) or SLH-DSA (FIPS 205); {when}"
             elif kem:
@@ -1162,9 +1182,10 @@ def _verdict_for(cid, bits, profile, label):
                          "are exposed to harvest-now-decrypt-later.")
             t = ("Disable static-RSA suites; TLS 1.3 with " +
                  ("ML-KEM-1024 key establishment per CNSA 2.0" if profile == "nss"
-                  else "hybrid ML-KEM key exchange (e.g. X25519MLKEM768); deprecated after 2030, disallowed after 2035 (IR 8547)"))
+                  else "hybrid ML-KEM key exchange (e.g. X25519MLKEM768); "
+                  + _when((v["deprecated_after"], v["disallowed_after"]))))
         v["cnsa_target"] = t
-        v["cite"] = sorted(set(v["cite"] + ["IR8547", "EO14412"]))
+        v["cite"] = sorted(set(v["cite"] + ["NIST-CT", "EO14412"]))
         v["deadline_note"] = ("High value assets / high impact systems (EO 14412, M-26-15): key establishment "
                               "by 2030-12-31, signatures by 2031-12-31.")
         return v
@@ -1206,7 +1227,7 @@ def classify(name, bits=None, profile=None):
 
     name    identifier as observed (OpenSSL, OpenSSH, TLS, CBOM name)
     bits    key size when known (RSA/DSA/DH modulus, EC field size)
-    profile "civilian" (default, NIST/IR 8547) or "nss" (CNSA 2.0)
+    profile "civilian" (default, NIST) or "nss" (CNSA 2.0)
     """
     profile = (profile or DEFAULT_PROFILE).lower()
     if profile not in PROFILES:
@@ -1233,6 +1254,10 @@ def classify(name, bits=None, profile=None):
     verdicts = [_verdict_for(cid, b if b is not None else bits, profile, label) for cid, b, label in comps]
     worst = min(verdicts, key=lambda x: _PRIORITY_RANK[x["priority"]])
     v = dict(worst)
+    for key in ("deprecated_after", "disallowed_after"):
+        years = [x[key] for x in verdicts if x[key] is not None]
+        if years:
+            v[key] = min(years)
     if len(verdicts) > 1:
         v["components"] = [{"canonical": x["canonical"], "label": x["label"], "priority": x["priority"],
                             "quantum_vulnerable": x["quantum_vulnerable"]} for x in verdicts]

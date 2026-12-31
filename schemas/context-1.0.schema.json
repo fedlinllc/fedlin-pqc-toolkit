@@ -10,8 +10,8 @@
     "schema": {"const": "fedlin.pqc-context"},
     "schemaVersion": {"const": "1.0"},
     "horizon": {
-      "type": "integer", "minimum": 2000, "maximum": 2100, "default": 2035,
-      "description": "Planning horizon year for the urgency flag. Default 2035 (NIST IR 8547 disallows quantum-vulnerable public-key algorithms after 2035). A policy date, not a forecast."
+      "type": "integer", "minimum": 2000, "maximum": 2100, "default": 2032,
+      "description": "Planning horizon year for the urgency flag. Default 2032 under the civilian profile (NIST plans to disallow quantum-vulnerable public-key algorithms after 2032), 2035 under nss. A policy date, not a forecast."
     },
     "systems": {
       "type": "array",

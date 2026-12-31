@@ -236,7 +236,7 @@ def _build():
         "schema": SCHEMA, "schemaVersion": SCHEMA_VERSION,
         "ruleset": {"policyId": policy.POLICY_ID, "version": cnsa.RULESET_VERSION,
                     "file": "cnsa20_ruleset.py", "digest": {"alg": "SHA-256", "value": policy._ruleset_digest()}},
-        "profiles": {"civilian": "NIST FIPS 203/204/205 and NIST IR 8547 (default)",
+        "profiles": {"civilian": "NIST FIPS 203/204/205 and NIST transition timelines (default)",
                      "nss": "NSA CNSA 2.0 (National Security Systems)"},
         "statuses": {"compliant": "meets the profile's target",
                      "transitional": "not quantum-vulnerable, but below the profile's target",

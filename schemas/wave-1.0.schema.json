@@ -18,7 +18,7 @@
     },
     "wave": {
       "type": "string",
-      "description": "Name of the wave, e.g. Wave 1: Before 2030."
+      "description": "Name of the wave, e.g. Wave 1: Quantum-vulnerable, by each NIST date."
     },
     "profile": {
       "enum": [

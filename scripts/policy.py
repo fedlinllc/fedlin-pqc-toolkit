@@ -171,7 +171,7 @@ def evaluate(cbom_path, profile=None, regime=None, date=None):
             "target": (alg or {}).get("target", "Manual review"),
             "ruleId": f"{cnsa.RULESET_VERSION}:hndl-material",
             "note": "Harvest-now-decrypt-later exposure: " + p["fedlin:hndl_exposure"],
-            "cite": ["IR8547"] if vuln else [],
+            "cite": ["NIST-CT"] if vuln else [],
         })
 
     # What a TLS endpoint accepts besides the negotiated session (enumeration facts on the interface): every

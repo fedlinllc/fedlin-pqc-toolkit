@@ -11,6 +11,20 @@ the policy result and changes only when a verdict changes; each verdict change i
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-31
+
+Ruleset 1.0.9 (see [CORRECTIONS.md](CORRECTIONS.md)).
+
+### Changed
+- **NIST transition dates of 30 December 2026** replace IR 8547's 2030/2035 in verdicts, the report, the roadmap and
+  the M-26-15 pack: elliptic curves under 384 bits are deprecated now and disallowed after 2027; RSA, finite-field DH
+  and larger curves are deprecated after 2028 and disallowed after 2032. The citation key is `NIST-CT`.
+- **Civilian planning horizon is 2032** (was 2035). High impact stays 2030 (EO 14412); `nss` stays 2035.
+- The CBOM records the signer's curve for an ECDSA certificate signature, read from the issuer certificate the
+  server sends, so a P-384 signer is dated as P-384. The report shows curve sizes (or "curve not observed"),
+  orders exposures by NIST cutoff, and lists accepted key-exchange groups on curves disallowed after 2027.
+- Roadmap wave titles changed; anything that matches "Wave 1: Before 2030 ..." needs the new name.
+
 ## [1.9.0] - 2026-11-24
 Ruleset 1.0.8 (see [CORRECTIONS.md](CORRECTIONS.md)). Everything in 1.9.0-rc.1, unchanged.
 
@@ -565,7 +579,8 @@ listed in [CHANGELOG-0.x.md](CHANGELOG-0.x.md).
 - Terminology section in the README: the toolkit says "quantum-resistant", never "quantum-safe"; third-party
   wording is quoted as written. `tests/test_terminology.py` enforces it.
 
-[Unreleased]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.8.2...v1.9.0
 [1.9.0-rc.1]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.8.2...v1.9.0-rc.1
 [1.8.2]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.8.0...v1.8.2

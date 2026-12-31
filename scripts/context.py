@@ -22,11 +22,10 @@ Exposure per endpoint is one of:
 Only exposed endpoints get an urgency verdict; undetermined ones say so.
 
 The horizon is a policy date, not a forecast. Each system gets one: 2030 for a system of FIPS 199 high impact or
-marked a high-value asset (NIST IR 8547 and OMB M-26-15: post-quantum key establishment by the end of 2030), else
-2035 (civilian: NIST IR 8547 disallows quantum-vulnerable signature and key-establishment schemes after 2035, all
-of them deprecated after 2030; nss: the NSM-10 goal of 2035, with CNSA 2.0 requiring exclusive use earlier, 2030
-to 2033, for several categories). A context file's "horizon" overrides both for every system (1.7.0; before,
-every system used 2035 unless the file set its own). When a system gives no migration time, urgency uses the data lifetime alone
+marked a high-value asset (EO 14412 and OMB M-26-15: post-quantum key establishment by the end of 2030), else
+2032 (civilian: NIST plans to disallow quantum-vulnerable public-key algorithms after 2032, and curves under 384
+bits after 2027) or 2035 (nss: the NSM-10 goal, with CNSA 2.0 requiring exclusive use earlier, 2030 to 2033, for
+several categories). A context file's "horizon" overrides these for every system. When a system gives no migration time, urgency uses the data lifetime alone
 and says so: understated, never invented.
 
 Systems match endpoints by pattern: a host glob (*.pay.example.gov; "*" also crosses dots), host:port, an IP
@@ -56,12 +55,13 @@ import wave as wavemod  # noqa: E402
 SCHEMA, SCHEMA_VERSION = "fedlin.pqc-context", "1.1"
 SCHEMA_VERSIONS = ("1.0", "1.1")
 RESULT, RESULT_VERSION = "fedlin.pqc-attention", "1.0"
-DEFAULT_HORIZON = 2035
+DEFAULT_HORIZON = 2032          # civilian
+NSS_HORIZON = 2035
 HIGH_IMPACT_HORIZON = 2030
-HIGH_IMPACT_SOURCE = "NIST IR 8547 and OMB M-26-15: post-quantum key establishment by 2030-12-31"
+HIGH_IMPACT_SOURCE = "EO 14412 and OMB M-26-15: post-quantum key establishment by 2030-12-31"
 HORIZON_SOURCE = {
-    "civilian": "NIST IR 8547: quantum-vulnerable signature and key-establishment schemes disallowed after 2035 "
-                "(all deprecated after 2030)",
+    "civilian": "NIST transition timelines (30 Dec 2026): quantum-vulnerable public-key algorithms planned to be "
+                "generally disallowed after 2032 (curves under 384 bits after 2027)",
     "nss": "NSM-10 goal of 2035; CNSA 2.0 requires exclusive use earlier (2030 to 2033) for several categories",
 }
 IMPACT = {"low": 1, "moderate": 2, "high": 3}          # FIPS 199 impact levels
@@ -194,17 +194,21 @@ def matches(pattern, ep):
     return fnmatch.fnmatchcase(host.rstrip("."), target)
 
 
-def system_horizon(s, ctx_doc):
+def default_horizon(profile):
+    return NSS_HORIZON if profile == "nss" else DEFAULT_HORIZON
+
+
+def system_horizon(s, ctx_doc, profile="civilian"):
     """(horizon year, source) for one system: the file's horizon if set, else 2030 for high impact or a
-    high-value asset, else 2035."""
+    high-value asset, else 2032 (nss: 2035)."""
     if "horizon" in ctx_doc:
         return ctx_doc["horizon"], "context file"
     if s.get("impact") == "high" or s.get("highValueAsset") is True:
         return HIGH_IMPACT_HORIZON, HIGH_IMPACT_SOURCE
-    return DEFAULT_HORIZON, None
+    return default_horizon(profile), None
 
 
-def combine(systems, ctx_doc=None):
+def combine(systems, ctx_doc=None, profile="civilian"):
     """Most demanding values over the systems matching one endpoint, and where each came from."""
     if not systems:
         return None
@@ -220,9 +224,9 @@ def combine(systems, ctx_doc=None):
             "migrationYears": slowest["migrationYears"] if slowest else None,
             "_from": {"impact": imp["name"], "life": longest["name"] if longest else None,
                       "migration": slowest["name"] if slowest else None},
-            "horizon": min(system_horizon(s, ctx_doc or {})[0] for s in systems),
+            "horizon": min(system_horizon(s, ctx_doc or {}, profile)[0] for s in systems),
             "_per": [(s["name"], s.get("dataLifetimeYears"), s.get("migrationYears"),
-                      system_horizon(s, ctx_doc or {})[0]) for s in systems],
+                      system_horizon(s, ctx_doc or {}, profile)[0]) for s in systems],
             "_impact": {s["name"]: s["impact"] for s in systems}}
 
 
@@ -352,7 +356,7 @@ def _endpoint_sets(scan):
 
 def rank(context_path, cbom_path, profile="civilian", redact=()):
     ctx_doc = load_context(context_path, redact)
-    horizon = ctx_doc.get("horizon", DEFAULT_HORIZON)
+    horizon = ctx_doc.get("horizon", default_horizon(profile))
     source = HORIZON_SOURCE.get(profile, HORIZON_SOURCE["civilian"]) if "horizon" not in ctx_doc else "context file"
     import policy as _policy
     try:
@@ -377,7 +381,7 @@ def rank(context_path, cbom_path, profile="civilian", redact=()):
         worst = max((SEVERITY[f["priority"]] for f in findings), default=0)
         worst_name = next((k for k, v in SEVERITY.items() if v == worst), None)
         state, why = exposure(scan, ep)
-        ctx = combine(hit, ctx_doc)
+        ctx = combine(hit, ctx_doc, profile)
         if not ctx:
             unmatched.append({"endpoint": ep, "worstPriority": worst_name, "exposure": state, "_w": worst})
             continue
@@ -403,7 +407,7 @@ def rank(context_path, cbom_path, profile="civilian", redact=()):
         r.pop("_w", None)
     with_life = {s["name"] for s in ctx_doc["systems"] if "dataLifetimeYears" in s}
     early = sorted(s["name"] for s in ctx_doc["systems"] if "horizon" not in ctx_doc
-                   and system_horizon(s, ctx_doc)[0] == HIGH_IMPACT_HORIZON)
+                   and system_horizon(s, ctx_doc, profile)[0] == HIGH_IMPACT_HORIZON)
     return {
         "resultFormat": RESULT, "resultFormatVersion": RESULT_VERSION, "profile": profile,
         "horizon": horizon, "horizonSource": source, "scanYear": scan_year,

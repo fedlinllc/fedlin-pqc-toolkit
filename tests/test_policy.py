@@ -60,7 +60,7 @@ class Policy(unittest.TestCase):
         for d in r["documents"]:
             self.assertEqual(set(d["digest"]), {"alg", "value"})
         self.assertGreaterEqual(len(r["notAsserted"]), 1)
-        self.assertIn("IR8547", r["policy"]["sources"])
+        self.assertIn("NIST-CT", r["policy"]["sources"])
 
     def test_digest_binds_the_cbom(self):
         r = policy.evaluate(self.path)

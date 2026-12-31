@@ -8,7 +8,7 @@ CC BY 4.0), in data/vendor-questions/. Each question carries a claim type:
   capability  the product can do something. Recorded with its evidence; holds only for the version assessed.
   intent      a plan, date or commitment. Recorded; missing or late dates are flagged; never verified.
 
-Dates are judged against the end of 2030 under the civilian profile (NIST IR 8547, OMB M-26-15). Under --profile
+Dates are judged against the end of 2030 under the civilian profile (EO 14412, OMB M-26-15). Under --profile
 nss they are judged against the CNSA 2.0 date for the product's category, set as "cnsa_category" in the answers
 file (NSA CNSA 2.0 FAQ, Ver. 2.0, April 2024, p. 10): software-firmware-signing and networking 2030; web-cloud,
 operating-system, niche and custom-legacy 2033. Without a category, the earliest CNSA 2.0 date (2030) is used.
