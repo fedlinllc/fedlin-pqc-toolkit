@@ -11,6 +11,15 @@ the policy result and changes only when a verdict changes; each verdict change i
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-31
+
+Ruleset 1.0.9. Everything in 1.10.0, which was tagged but never released: its release workflow stopped at the probe
+image.
+
+### Fixed
+- **Images build again.** Alpine 3.22 replaced `openssl 3.5.9-r1` with `3.5.10-r0`, so the pinned install failed.
+  The pin is now `3.5.10-r0` in both Containerfiles, `setup.sh` and `toolkit.lock`.
+
 ## [1.10.0] - 2026-12-31
 
 Ruleset 1.0.9 (see [CORRECTIONS.md](CORRECTIONS.md)).
@@ -579,7 +588,8 @@ listed in [CHANGELOG-0.x.md](CHANGELOG-0.x.md).
 - Terminology section in the README: the toolkit says "quantum-resistant", never "quantum-safe"; third-party
   wording is quoted as written. `tests/test_terminology.py` enforces it.
 
-[Unreleased]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.8.2...v1.9.0
 [1.9.0-rc.1]: https://github.com/fedlinllc/fedlin-pqc-toolkit/compare/v1.8.2...v1.9.0-rc.1

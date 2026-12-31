@@ -1,4 +1,4 @@
-# fedlin-pqc-toolkit: pinned versions (v1.10.0)
+# fedlin-pqc-toolkit: pinned versions (v1.10.1)
 # Reproducibility manifest. Update deliberately; the OCI image + setup.sh should match these.
 # Format: component = version/ref (source)
 
@@ -20,7 +20,7 @@ final           = registry.access.redhat.com/ubi9/nodejs-22-minimal@sha256:0cc4a
 [kex-probe-image]
 # images/kex-probe/Containerfile, built by setup.sh. Used when the scan host's OpenSSL runs in FIPS mode.
 base            = docker.io/library/alpine:3.22@sha256:9db2934886712d877c932e07249c75a59e6ca27adfbccc05261987a17bef2d63
-openssl         = 3.5.9-r1   # Alpine package, exact version
+openssl         = 3.5.10-r0  # Alpine package, exact version
 image           = localhost/fedlin-kex-probe:0.1   # image id sha256:cdcbf9a46e972ef46d7ab0830681d40ddd85d3abe316fd90b58fdca9da55f29d (built 2026-11-15)
 
 [image]
